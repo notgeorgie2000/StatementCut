@@ -223,6 +223,7 @@ input[data-f=source]:placeholder-shown{border-color:var(--danger)}
       <h3>Source</h3>
       <label class="drop" id="drop">Click or drop a video file here (vertical or widescreen 16:9)<input type="file" accept="video/*" id="videoInput" hidden></label>
       <div class="hint" id="videoInfo"></div>
+      <div class="row"><label style="min-width:auto"><b>Video language</b></label><select data-k="lang" style="width:auto"><option value="el">Ελληνικά (Greek)</option><option value="en">English</option><option value="tr">Türkçe (Turkish)</option><option value="fr">Français (French)</option><option value="ru">Русский (Russian)</option><option value="other">Other: any language via Happy Scribe or your own subtitles</option></select></div>
       <div class="row"><label style="min-width:auto"><b>Output format</b></label><select data-k="aspect" style="width:auto"><option value="9:16">📱 Vertical 9:16 (Reels, TikTok, Shorts)</option><option value="16:9">🖥 Widescreen 16:9 (YouTube, Facebook, websites)</option></select></div>
       <div id="fmtNote"></div>
       <div class="auto">
@@ -230,7 +231,7 @@ input[data-f=source]:placeholder-shown{border-color:var(--danger)}
         <p class="hint" style="margin-top:0">Add the video above and press one button. Check the result before you export.</p>
         <div class="autoopts">
           <label><input type="checkbox" id="aPauses" data-auto checked> Cut pauses longer than <input type="number" id="aMinPause" data-auto value="0.7" step="0.1" min="0.3"> s, plus silence at the start and end</label>
-          <label><input type="checkbox" id="aTranscribe" data-auto checked> Transcribe Greek captions <span class="hint">(choose the engine in tab 2)</span></label>
+          <label><input type="checkbox" id="aTranscribe" data-auto checked> Transcribe <span class="lang-name">Greek</span> captions <span class="hint">(choose the engine in tab 2)</span></label>
           <label class="ai-only"><input type="checkbox" id="aAI" data-auto checked> AI review: fix spelling and names, emphasise key words, suggest fact cards, write the post text</label>
           <label class="ai-only"><input type="checkbox" id="aTitle" data-auto> Add the AI-suggested factual title</label>
           <label><input type="checkbox" id="aEmph" data-auto checked> Emphasise numbers, € and % <span class="hint ai-only">(if the AI doesn't)</span></label>
@@ -269,7 +270,9 @@ input[data-f=source]:placeholder-shown{border-color:var(--danger)}
 
     <!-- CAPTIONS -->
     <section class="tab" data-tab="captions">
-      <h3>Auto-transcribe (Greek)</h3>
+      <h3>Auto-transcribe (<span class="lang-name">Greek</span>)</h3>
+      <div class="row"><label>Video language</label><select data-k="lang" style="width:auto"><option value="el">Ελληνικά (Greek)</option><option value="en">English</option><option value="tr">Türkçe (Turkish)</option><option value="fr">Français (French)</option><option value="ru">Русский (Russian)</option><option value="other">Other: any language via Happy Scribe or your own subtitles</option></select></div>
+      <div class="note" id="langNote" hidden>For other languages, use <b>Happy Scribe</b> (it supports many languages), import your own .srt/.vtt subtitles, or paste the text. The OpenAI option also detects the language automatically.</div>
       <div class="row"><label>Engine</label>
         <select id="engine" data-auto style="width:auto">
           <option value="happyscribe">Happy Scribe (import its subtitle file)</option>
@@ -281,7 +284,7 @@ input[data-f=source]:placeholder-shown{border-color:var(--danger)}
       <div id="eng-local">
         <div class="row"><label>Model</label>
           <select id="model" style="width:auto">
-            <option value="onnx-community/whisper-base">Fast · ~80 MB (rough Greek)</option>
+            <option value="onnx-community/whisper-base">Fast · ~80 MB (rough accuracy)</option>
             <option value="onnx-community/whisper-small" selected>Balanced · ~250 MB</option>
             <option value="onnx-community/whisper-large-v3-turbo">Best · ~1 GB, needs a GPU browser (Chrome desktop)</option>
           </select></div>
@@ -289,7 +292,7 @@ input[data-f=source]:placeholder-shown{border-color:var(--danger)}
       </div>
       <div id="eng-happyscribe" hidden>
         <ol class="hint" style="padding-left:18px;margin:4px 0">
-          <li>In Happy Scribe, upload the same video and choose <b>Greek</b> (Automatic or Professional).</li>
+          <li>In Happy Scribe, upload the same video and choose its language (<b>any language Happy Scribe supports works</b>), Automatic or Professional.</li>
           <li>Check names and numbers in Happy Scribe's editor if you like (the AI review here also checks them).</li>
           <li>Export as <b>SRT</b> (or VTT). Any line-length setting is fine, because the captions are re-split here to 4 words or fewer.</li>
           <li>Choose that file below, then press <b>Generate captions</b> or <b>✨ Auto-make</b>.</li>
@@ -338,7 +341,7 @@ input[data-f=source]:placeholder-shown{border-color:var(--danger)}
       <div class="row"><label>Size</label><input type="range" data-k="capSize" min="40" max="150" step="1"><span data-v="capSize"></span></div>
       <div class="row"><label>Vertical position</label><input type="range" data-k="capY" min="0.2" max="0.88" step="0.01"><span data-v="capY"></span></div>
       <div class="row"><label>Outline thickness</label><input type="range" data-k="stroke" min="0" max="2" step="0.1"><span data-v="stroke"></span></div>
-      <div class="row"><label>CAPITALS</label><input type="checkbox" data-k="upper"><span class="hint">Greek capitals without accents (ΕΝΟΙΚΙΑ, not ΕΝΟΊΚΙΑ)</span></div>
+      <div class="row"><label>CAPITALS</label><input type="checkbox" data-k="upper"><span class="hint">Written correctly per language: Greek without accents (ΕΝΟΙΚΙΑ), Turkish dotted İ, French keeps accents</span></div>
       <div class="row"><label>Highlight spoken word</label><input type="checkbox" data-k="karaoke"></div>
       <div class="row"><label>Colours</label>
         <span class="hint">Text</span><input type="color" data-k="textColor">
@@ -510,6 +513,30 @@ const easeBack = x => { x = clamp(x); const c = 1.9; return 1 + (c + 1) * Math.p
 const fmt = t => { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + String(s).padStart(2, '0'); };
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
 const isEmoji = s => /^\p{Extended_Pictographic}[\p{Extended_Pictographic}‍️\p{Emoji_Modifier}]*$/u.test(s);
+// languages: transcription, capitals, default texts and the "X seconds earlier" wording
+const LANGS = {
+  el: { name: 'Greek', whisper: 'greek', oai: 'el', locale: 'el', badge: 'ΣΕ ΛΙΓΟ…', bridge: 'Από την αρχή', newCap: 'Νέα λεζάντα', src: 'Πηγή', fact: 'αύξηση ενοικίων σε δύο χρόνια' },
+  en: { name: 'English', whisper: 'english', oai: 'en', locale: 'en', badge: 'COMING UP…', bridge: 'From the start', newCap: 'New caption', src: 'Source', fact: 'rent increase in two years' },
+  tr: { name: 'Turkish', whisper: 'turkish', oai: 'tr', locale: 'tr', badge: 'BİRAZDAN…', bridge: 'En baştan', newCap: 'Yeni altyazı', src: 'Kaynak', fact: 'iki yılda kira artışı' },
+  fr: { name: 'French', whisper: 'french', oai: 'fr', locale: 'fr', badge: 'À SUIVRE…', bridge: 'Depuis le début', newCap: 'Nouvelle légende', src: 'Source', fact: 'hausse des loyers en deux ans' },
+  ru: { name: 'Russian', whisper: 'russian', oai: 'ru', locale: 'ru', badge: 'ДАЛЕЕ…', bridge: 'С самого начала', newCap: 'Новая подпись', src: 'Источник', fact: 'рост аренды за два года' },
+  other: { name: 'Any language', whisper: null, oai: null, locale: undefined, badge: 'COMING UP…', bridge: 'From the start', newCap: 'New caption', src: 'Source', fact: 'what the figure means' }
+};
+const L = () => LANGS[S.lang] || LANGS.el;
+const langName = () => S.lang === 'other' ? "the video's own language" : L().name;
+function earlierText(gap) {
+  const secs = gap < 60, n = secs ? (gap < 20 ? Math.round(gap) : Math.round(gap / 5) * 5) : Math.round(gap / 60);
+  switch (S.lang) {
+    case 'el': return secs ? `${n} ${n === 1 ? 'δευτερόλεπτο' : 'δευτερόλεπτα'} νωρίτερα` : `${n} ${n === 1 ? 'λεπτό' : 'λεπτά'} νωρίτερα`;
+    case 'tr': return `${n} ${secs ? 'saniye' : 'dakika'} önce`;
+    case 'fr': return secs ? `${n} seconde${n > 1 ? 's' : ''} plus tôt` : `${n} minute${n > 1 ? 's' : ''} plus tôt`;
+    case 'ru': {
+      const f = (one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+      return `на ${n} ${secs ? f('секунду', 'секунды', 'секунд') : f('минуту', 'минуты', 'минут')} раньше`;
+    }
+    default: return secs ? `${n} second${n === 1 ? '' : 's'} earlier` : `${n} minute${n === 1 ? '' : 's'} earlier`;
+  }
+}
 const greekUpper = s => s.normalize('NFD').replace(/[́͂̓̔̀]/g, '').toUpperCase().normalize('NFC');
 
 // ---------- state ----------
@@ -519,13 +546,13 @@ const DEFAULTS = {
   textColor: '#ffffff', hlColor: '#ffffff', emphColor: '#ffd84d', brand: '#1e6bff', logoCorner: 'tr', logoSize: 100,
   hookText: '', hookStyle: 'subtle', hookDur: 0, hookSize: 52, hookY: 0.12,
   srcText: '', srcStart: 0, srcDur: 0,
-  coldOn: false, coldS: 0, coldE: 0, coldFx: 'rewind', bridgeText: 'Από την αρχή', hookBadge: 'ΣΕ ΛΙΓΟ…', hookBars: true, hookLook: 'bw', hookQuote: false, hookSpot: false, hookRing: true,
+  coldOn: false, coldS: 0, coldE: 0, coldFx: 'rewind', lang: 'el', bridgeText: 'Από την αρχή', hookBadge: 'ΣΕ ΛΙΓΟ…', hookBars: true, hookLook: 'bw', hookQuote: false, hookSpot: false, hookRing: true,
   musicStart: 0, musicDuck: true, musicFade: true, zoomFx: 'none', brollCaps: 'show', aspect: '9:16',
   ltName: '', ltRole: '', ltStart: 0.5, ltDur: 4, ltY: 0.78,
   autoZoom: 'off', punch: false, shake: false, popSfx: false, whooshSfx: false, sfxVol: 0.4, progress: 'off',
   ctaText: '', ctaDur: 3, musicVol: 0.12, res: '1080'
 };
-const STYLE_KEYS = ['layout',  'wordsPer', 'capStyle', 'font', 'capSize', 'capY', 'stroke', 'upper', 'karaoke', 'textColor', 'hlColor', 'emphColor', 'brand', 'logoCorner', 'logoSize', 'hookStyle', 'hookSize', 'hookY', 'ltY', 'autoZoom', 'punch', 'shake', 'popSfx', 'whooshSfx', 'sfxVol', 'progress', 'ctaText', 'ctaDur', 'musicVol', 'res', 'coldFx', 'musicDuck', 'musicFade', 'zoomFx', 'brollCaps', 'bridgeText', 'hookBadge', 'hookBars', 'aspect', 'hookLook', 'hookQuote', 'hookSpot', 'hookRing'];
+const STYLE_KEYS = ['layout',  'wordsPer', 'capStyle', 'font', 'capSize', 'capY', 'stroke', 'upper', 'karaoke', 'textColor', 'hlColor', 'emphColor', 'brand', 'logoCorner', 'logoSize', 'hookStyle', 'hookSize', 'hookY', 'ltY', 'autoZoom', 'punch', 'shake', 'popSfx', 'whooshSfx', 'sfxVol', 'progress', 'ctaText', 'ctaDur', 'musicVol', 'res', 'coldFx', 'musicDuck', 'musicFade', 'zoomFx', 'brollCaps', 'bridgeText', 'hookBadge', 'hookBars', 'aspect', 'hookLook', 'hookQuote', 'hookSpot', 'hookRing', 'lang'];
 let S = { ...DEFAULTS };
 try { const saved = JSON.parse(store.get('ss_style') || 'null'); if (saved) Object.assign(S, saved); } catch {}
 try { const lg = store.get('ss_logo'); if (lg) loadLogo(lg); } catch {}
@@ -557,9 +584,11 @@ function bindInputs() {
     el.addEventListener('input', () => {
       let val = el.type === 'checkbox' ? el.checked : el.value;
       if (el.type === 'range' || el.type === 'number') val = parseFloat(val) || 0;
+      const prev = S[k];
       S[k] = val;
       $$(`[data-v="${k}"]`).forEach(o => o.textContent = typeof val === 'number' ? (+val).toFixed(val % 1 ? 2 : 0) : val);
       if (k === 'res') setRes();
+      if (k === 'lang') langChanged(prev);
       if (k === 'aspect') { setRes(); autoLayout(); syncInputs(); formatNote(); }
       if (k === 'font') ensureFont().then(draw);
       if (k === 'musicVol' && musicGain) musicGain.gain.value = S.musicVol;
@@ -581,11 +610,22 @@ function setRes() {
   cv.width = wide ? long : short; cv.height = wide ? short : long;
   mid.width = wide ? 192 : 108; mid.height = wide ? 108 : 192; small.width = wide ? 48 : 27; small.height = wide ? 27 : 48;
   document.body.classList.toggle('landscape', wide);
-  $('#fmtChip').textContent = 'Greek captions · ' + S.aspect;
+  $('#fmtChip').textContent = (S.lang === 'other' ? 'Any-language' : L().name) + ' captions · ' + S.aspect;
   const ri = $('#resInfo'); if (ri) ri.textContent = `${cv.width}×${cv.height}`;
   draw();
 }
 // Pick the framing from the shapes: same shape -> fill the frame; different -> fit with a blurred background.
+function langChanged(prev) {
+  const P = LANGS[prev] || LANGS.el, N = L();
+  if (S.hookBadge.trim() === P.badge) S.hookBadge = N.badge;
+  if (S.bridgeText.trim() === P.bridge) S.bridgeText = N.bridge;
+  syncInputs(); langUI(); ensureFont().then(draw);
+}
+function langUI() {
+  $$('.lang-name').forEach(e => { e.textContent = S.lang === 'other' ? 'any language' : L().name; });
+  const n = $('#langNote'); if (n) n.hidden = S.lang !== 'other';
+  setRes();
+}
 function autoLayout() {
   if (!v.videoWidth) return;
   const src = v.videoWidth / v.videoHeight, out = cv.width / cv.height;
@@ -607,7 +647,7 @@ function formatNote() {
 }
 async function ensureFont() {
   const top = Math.min(900, MAX_WEIGHT[S.font] || 900);
-  try { await Promise.all([document.fonts.load(`${top} 80px "${S.font}"`, 'ΑΒΓ αβγ ABC'), document.fonts.load(`600 40px "${S.font}"`, 'ΑΒΓ αβγ ABC'), document.fonts.load(`800 40px "Inter"`, 'ΑΒΓ')]); } catch {}
+  try { await Promise.all([document.fonts.load(`${top} 80px "${S.font}"`, 'ΑΒΓ αβγ ABC Жж şİıç éàÀ'), document.fonts.load(`600 40px "${S.font}"`, 'ΑΒΓ αβγ ABC Жж şİıç éàÀ'), document.fonts.load(`800 40px "Inter"`, 'ΑΒΓ')]); } catch {}
 }
 
 // tabs
@@ -830,7 +870,7 @@ $('#regroup').onclick = () => {
 };
 $('#addChunk').onclick = () => {
   const t = +v.currentTime.toFixed(2);
-  chunks.push({ start: t, end: +(Math.min(duration || t + 2, t + 1.5)).toFixed(2), text: 'Νέα λεζάντα' });
+  chunks.push({ start: t, end: +(Math.min(duration || t + 2, t + 1.5)).toFixed(2), text: L().newCap });
   chunks.sort((a, b) => a.start - b.start); renderChunkList();
 };
 
@@ -1010,7 +1050,7 @@ import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transfo
 env.allowLocalModels = false;
 let asr = null, cur = '';
 self.onmessage = async (e) => {
-  const { audio, model, device, dtype } = e.data;
+  const { audio, model, device, dtype, language } = e.data;
   try {
     const key = model + device;
     if (!asr || cur !== key) {
@@ -1023,7 +1063,7 @@ self.onmessage = async (e) => {
       cur = key;
     }
     self.postMessage({ type: 'status', msg: 'Transcribing… (about as long as the clip, or faster)' });
-    const out = await asr(audio, { language: 'greek', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5, return_timestamps: true });
+    const out = await asr(audio, { language, task: 'transcribe', chunk_length_s: 30, stride_length_s: 5, return_timestamps: true });
     self.postMessage({ type: 'done', out });
   } catch (err) { self.postMessage({ type: 'error', msg: String((err && err.message) || err) }); }
 };`;
@@ -1046,14 +1086,14 @@ async function transcribeLocal(audio) {
       else if (m.type === 'error') rej(new Error(m.msg));
     };
     worker.onerror = e => rej(new Error(e.message || 'Could not start the speech model. Check your internet connection, or use another engine.'));
-    worker.postMessage({ audio, model, device, dtype }, [audio.buffer]);
+    worker.postMessage({ audio, model, device, dtype, language: L().whisper }, [audio.buffer]);
   });
 }
 async function transcribeOpenAI(audio) {
   const key = $('#apiKey').value.trim(); if (!key) throw new Error('Enter your OpenAI API key first.');
   if ($('#rememberKey').checked) store.set('ss_oai', key);
   const fd = new FormData();
-  fd.append('file', wavBlob(audio), 'audio.wav'); fd.append('model', 'whisper-1'); fd.append('language', 'el');
+  fd.append('file', wavBlob(audio), 'audio.wav'); fd.append('model', 'whisper-1'); if (L().oai) fd.append('language', L().oai);
   fd.append('response_format', 'verbose_json'); fd.append('timestamp_granularities[]', 'word'); fd.append('timestamp_granularities[]', 'segment');
   const voc = $('#vocab').value.trim(); if (voc) fd.append('prompt', voc);
   status('Uploading audio to OpenAI and transcribing…');
@@ -1087,6 +1127,7 @@ function wordsFromOpenAI(j) {
 }
 async function runTranscription() {
   const eng = $('#engine').value;
+  if (eng === 'local' && !L().whisper) throw new Error('On-device Whisper needs one of the listed languages. For other languages use Happy Scribe, OpenAI (detects the language) or paste the text.');
   if (eng === 'happyscribe') {
     const w = hsWordsMerged();
     if (!w) throw new Error('Choose the Happy Scribe subtitle file first (tab 2).');
@@ -1128,7 +1169,7 @@ $('#overlayInput').onchange = e => {
 };
 $('#addFact').onclick = () => {
   const t = +(v.currentTime || 0).toFixed(2);
-  facts.push({ start: t, end: +(t + 4).toFixed(2), big: '€1.250', label: 'μέσο ενοίκιο διαμερίσματος στη Λευκωσία', source: 'Πηγή: …' });
+  facts.push({ start: t, end: +(t + 4).toFixed(2), big: '+40%', label: L().fact, source: L().src + ': …' });
   renderFactList(); draw();
 };
 function renderFactList() {
@@ -1316,7 +1357,7 @@ $('#hookSuggest').onclick = async () => {
   if (!chunks.length) { st.textContent = 'Create captions first.'; return; }
   st.textContent = 'Looking for the strongest moment…'; st.className = 'status';
   try {
-    const r = await askJSON(`Below are the Greek captions of a short video of a politician or public figure, with start times in seconds. Pick the single strongest 2–6 second moment to show at the very start as a teaser (a "hook"): a striking fact, figure or clear claim that is a complete thought. It will be shown out of context, so it must not distort what the speaker means: prefer no hook over anything misleading.
+    const r = await askJSON(`Below are the ${langName()} captions of a short video of a politician or public figure, with start times in seconds. Pick the single strongest 2–6 second moment to show at the very start as a teaser (a "hook"): a striking fact, figure or clear claim that is a complete thought. It will be shown out of context, so it must not distort what the speaker means: prefer no hook over anything misleading.
 Return ONLY JSON: {"i": index of the first caption, "j": index of the last caption, "why": "one short English sentence"}, or {"i": null, "j": null, "why": "reason"} if nothing suitable.
 
 Captions (index | start | end | text):
@@ -1441,7 +1482,8 @@ function blurBg(src, W, H) {
 }
 const MAX_WEIGHT = { 'Google Sans': 700 };
 function setFont(size, weight = 900, fam = S.font) { weight = Math.min(weight, MAX_WEIGHT[fam] || 900); ctx.font = `${weight} ${size}px "${fam}", "Noto Sans", Inter, system-ui, sans-serif`; }
-const tx = s => S.upper ? greekUpper(s) : s;
+const capsText = s => S.lang === 'el' ? greekUpper(s) : s.toLocaleUpperCase(L().locale);
+const tx = s => S.upper ? capsText(s) : s;
 
 function wrapTokens(toks, maxW, space) {
   const lines = []; let line = [], w = 0;
@@ -1457,7 +1499,7 @@ function wrapTokens(toks, maxW, space) {
 function drawRichBox(text, cx, y, maxW, size, style, t0, t) {
   // hook box: supports *emphasis*
   setFont(size);
-  const toks = tokenize(S.upper ? greekUpper(text) : text).map(k => ({ ...k, disp: k.txt }));
+  const toks = tokenize(S.upper ? capsText(text) : text).map(k => ({ ...k, disp: k.txt }));
   const space = size * 0.28, lines = wrapTokens(toks, maxW, space), lh = size * 1.18, pad = size * 0.38;
   const bw = Math.max(...lines.map(l => l.w)) + pad * 2, bh = lines.length * lh + pad * 1.3;
   const k = style === 'subtle' ? easeOut((t - t0) / 0.35) : easeBack((t - t0) / 0.35), a = clamp((t - t0) / 0.2);
@@ -1763,8 +1805,8 @@ function applyHookLook(W, H) {
 // "40 seconds earlier": how far back the video starts compared with the hook moment
 function clockText() {
   const gap = Math.max(0, S.coldS - mainStart());
-  if (gap < 2) return S.bridgeText.trim() || 'Από την αρχή';
-  if (gap < 60) { const n = gap < 20 ? Math.round(gap) : Math.round(gap / 5) * 5; return `${n} ${n === 1 ? 'δευτερόλεπτο' : 'δευτερόλεπτα'} νωρίτερα`; }
+  if (gap < 2) return S.bridgeText.trim() || L().bridge;
+  return earlierText(gap);
   const m = Math.round(gap / 60); return `${m} ${m === 1 ? 'λεπτό' : 'λεπτά'} νωρίτερα`;
 }
 function drawClock(p, W, H, s, src) {
@@ -1831,7 +1873,8 @@ function drawHookQuote(t, W, H, s, hk) {
   chunks.filter(c => c.end > hk.s && c.start < hk.e).forEach(c => chunkTokens(c).forEach(tk => { if (!tk.emoji && tk.s >= hk.s - 0.05 && tk.s < hk.e) toks.push(tk); }));
   if (!toks.length) return false;
   const size = Math.round(88 * s); setFont(size, 900);
-  const disp = toks.map((tk, i) => ({ ...tk, disp: (i === 0 ? '«' : '') + tx(tk.txt) + (i === toks.length - 1 ? '»' : '') }));
+  const [qo, qc] = ['en', 'tr', 'other'].includes(S.lang) ? ['“', '”'] : ['«', '»']; // quotation marks per language
+  const disp = toks.map((tk, i) => ({ ...tk, disp: (i === 0 ? qo : '') + tx(tk.txt) + (i === toks.length - 1 ? qc : '') }));
   const space = size * 0.3, lines = wrapTokens(disp, Math.min(W * 0.8, 1500 * s), space), lh = size * 1.18, totalH = lines.length * lh, pad = 44 * s;
   const top = H * 0.48 - totalH / 2, bw = Math.max(...lines.map(l => l.w)) + pad * 2;
   ctx.save();
@@ -1881,7 +1924,7 @@ function drawCard(p, W, H, s, src) {
   blurBg(src, W, H); applyHookLook(W, H);
   const tin = 0.25 / BRIDGE_DUR.card, tout = 0.22 / BRIDGE_DUR.card;
   const x = p < tin ? -W * (1 - easeOut(p / tin)) : p > 1 - tout ? W * easeOut((p - (1 - tout)) / tout) : 0;
-  const label = tx(S.bridgeText.trim() || 'Από την αρχή');
+  const label = tx(S.bridgeText.trim() || L().bridge);
   const pw = Math.min(W * 0.88, 1250 * s), px = (W - pw) / 2;
   setFont(80 * s, 900); const lines = wrapText(label, pw - 160 * s), lh = 92 * s, ph = lines.length * lh + 110 * s, py = H * 0.44 - ph / 2;
   ctx.save(); ctx.translate(x, 0);
@@ -2234,7 +2277,7 @@ async function exportOffline() {
 
 async function runExport() {
   if (!hasVideo) { $('#exStatus').textContent = 'Add a video first.'; return; }
-  const noSrc = facts.filter(f => !(f.source || '').replace(/Πηγή:?|…|\.{3}/g, '').trim());
+  const noSrc = facts.filter(f => !(f.source || '').replace(/(Πηγή|Source|Kaynak|Источник)\s*:?|…|\.{3}/gi, '').trim());
   if (noSrc.length && !confirm(`${noSrc.length} fact card(s) have no source. For transparency, add one in tab 4. Export anyway?`)) return;
   const btn = $('#exportBtn'); btn.disabled = true;
   try {
@@ -2311,7 +2354,7 @@ async function askJSON(prompt) {
 const capList = (withEnd) => chunks.map((c, i) => `${i} | ${c.start.toFixed(1)}${withEnd ? ' | ' + c.end.toFixed(1) : ''} | ${c.text.replace(/\*/g, '')}`).join('\n');
 async function reviewPrompt() {
   const learned = await learningContext();
-  return `You are helping a media team turn a filmed statement (usually by a politician or public figure in Cyprus or Greece) into an informative short ${isWide() ? 'widescreen (16:9)' : 'vertical (9:16)'} video with Greek captions. The captions came from automatic speech recognition and may contain errors. The team values accuracy and transparency over hype.
+  return `You are helping a media team turn a filmed statement (usually by a politician or public figure in Cyprus or Greece) into an informative short ${isWide() ? 'widescreen (16:9)' : 'vertical (9:16)'} video with ${langName()} captions. The captions came from automatic speech recognition and may contain errors. The team values accuracy and transparency over hype.
 
 Names and terms that may appear (spell them exactly like this): ${$('#vocab').value.trim() || 'none given'}
 Speaker: ${[S.ltName, S.ltRole].filter(Boolean).join(', ') || 'unknown'}
@@ -2320,12 +2363,12 @@ Captions (index | start seconds | text):
 ${capList(false)}
 
 Return ONLY a JSON object with these keys:
-"fixes": [{"i": index, "text": corrected caption}]. Include only captions with recognition errors: misspelled Greek, wrong names of people, places, parties or institutions (often Cypriot or Greek), and numbers that should be written as digits (e.g. "σαράντα τοις εκατό" → "40%", "χίλια διακόσια ευρώ" → "€1.200"). Keep the speaker's exact wording and meaning. Do not rephrase, summarise, censor or add words, and keep each caption at 4 words or fewer.
+"fixes": [{"i": index, "text": corrected caption}]. Include only captions with recognition errors: misspelled ${langName()}, wrong names of people, places, parties or institutions (often Cypriot or Greek), and numbers that should be written as digits (e.g. "σαράντα τοις εκατό" → "40%", "χίλια διακόσια ευρώ" → "€1.200"). Keep the speaker's exact wording and meaning. Do not rephrase, summarise, censor or add words, and keep each caption at 4 words or fewer.
 "emphasis": [{"i": index, "word": one word exactly as written in the corrected caption}]. Mark the key facts: figures, the policy or the institution concerned. At most one word per caption, in roughly one caption in three.
-"facts": [{"i": index, "big": a short figure such as "40%" or "€1.250", "label": Greek explanation of what the figure is, max 8 words}]. Only figures the speaker actually states; never add or infer figures. At most 3, or [] if none.
-"title": a short, neutral, factual Greek title (max 8 words) saying what the video is about. No clickbait, no exaggeration, no party slogans.
-"post": a Greek post description for TikTok/Instagram: 1–2 factual sentences summarising what is said, then 3–5 relevant hashtags (e.g. #Κύπρος). Do not add claims that are not in the captions.
-"topic": a 1–3 word Greek topic label (e.g. "Στέγαση", "Ενέργεια", "Υγεία").
+"facts": [{"i": index, "big": a short figure such as "40%" or "€1.250", "label": ${langName()} explanation of what the figure is, max 8 words}]. Only figures the speaker actually states; never add or infer figures. At most 3, or [] if none.
+"title": a short, neutral, factual title in ${langName()} (max 8 words) saying what the video is about. No clickbait, no exaggeration, no party slogans.
+"post": a post description in ${langName()} for TikTok/Instagram: 1–2 factual sentences summarising what is said, then 3–5 relevant hashtags (e.g. #Κύπρος). Do not add claims that are not in the captions.
+"topic": a 1–3 word topic label in ${langName()} (e.g. "Στέγαση", "Ενέργεια", "Υγεία").
 "hook": {"i": first caption index, "j": last caption index} of the single strongest 2–6 second moment to show at the very start as a teaser: a striking fact, figure or clear claim that is a complete thought. It is shown out of context, so it must not distort what the speaker means; use null rather than anything misleading.
 "broll": up to 4 [{"i": caption index, "idea": "short English description of a cutaway image or clip that would illustrate this moment, e.g. the official document, a chart of the figure, the place being discussed"}]. Only things the team could realistically film or source; no footage of identifiable private individuals.
 "tips": up to 3 short, specific English suggestions to make THIS video better (e.g. a stronger starting point with its time, a part that could be cut, a figure that needs a source). Base them on the guidance below when there is any. [] if nothing important.
@@ -2387,7 +2430,7 @@ function features() {
     topic: curTopic, speaker: S.ltName, role: S.ltRole, durationS: +outTotal().toFixed(1), pausesCut: cuts.length, manualCuts: manualCuts.length, removedS: +Math.max(0, duration - keptLen()).toFixed(1),
     captions: inRange.length, emphasised: inRange.reduce((n, c) => n + emphWords(c.text).length, 0),
     titleShown: !!S.hookText.trim(), titleText: S.hookText.trim(), factCards: facts.length, factCardsWithSource: facts.filter(f => (f.source || '').trim()).length,
-    format: S.aspect, images: overlays.length, hookS: hookActive() ? +(S.coldE - S.coldS).toFixed(1) : 0, hookStyle: hookActive() ? [S.coldFx, S.hookBadge.trim() ? 'label' : '', S.hookBars ? 'bars' : '', S.hookLook !== 'color' ? S.hookLook : '', S.hookQuote ? 'quote' : '', S.hookSpot ? 'spotlight' : '', S.hookRing ? 'ring' : ''].filter(Boolean).join('+') : '', zoomCuts: zooms.length, zoomOuts: zooms.filter(m => m.z < 1).length, brollNoCaptions: overlays.filter(o => o.hideCaps).length, zoomEffects: [...new Set(zooms.map(m => m.fx || 'none'))].join(','), sourceLine: !!S.srcText.trim(), music: !!music.getAttribute('src'), nameTag: !!S.ltName.trim(), cta: !!S.ctaText.trim(),
+    format: S.aspect, lang: S.lang, images: overlays.length, hookS: hookActive() ? +(S.coldE - S.coldS).toFixed(1) : 0, hookStyle: hookActive() ? [S.coldFx, S.hookBadge.trim() ? 'label' : '', S.hookBars ? 'bars' : '', S.hookLook !== 'color' ? S.hookLook : '', S.hookQuote ? 'quote' : '', S.hookSpot ? 'spotlight' : '', S.hookRing ? 'ring' : ''].filter(Boolean).join('+') : '', zoomCuts: zooms.length, zoomOuts: zooms.filter(m => m.z < 1).length, brollNoCaptions: overlays.filter(o => o.hideCaps).length, zoomEffects: [...new Set(zooms.map(m => m.fx || 'none'))].join(','), sourceLine: !!S.srcText.trim(), music: !!music.getAttribute('src'), nameTag: !!S.ltName.trim(), cta: !!S.ctaText.trim(),
     firstWordsAtS: first ? +Math.max(0, outTime(first.start)).toFixed(1) : null,
     opening: inRange.slice(0, 4).map(c => plain(c.text)).join(' '),
     transcript: inRange.map(c => plain(c.text)).join(' ').slice(0, 2000),
@@ -2499,7 +2542,7 @@ $('#insBtn').onclick = async () => {
   if (data.length < 3) { st.textContent = 'Add results for at least 3 videos first.'; st.className = 'status err'; return; }
   st.textContent = 'Analysing… (up to a minute)'; st.className = 'status'; $('#insBtn').disabled = true;
   try {
-    const r = await askJSON(`You are analysing the short-video results of a media team. Their videos are informative, factual Greek-language shorts of politicians' statements (TikTok/Instagram). They care about accuracy and transparency and do not want clickbait.
+    const r = await askJSON(`You are analysing the short-video results of a media team. Their videos are informative, factual short videos of politicians' statements (TikTok/Instagram). They care about accuracy and transparency and do not want clickbait.
 
 Here are ${data.length} published videos as JSON: their features (length in seconds, topic, speaker, whether a title, fact cards, a source line or a name tag was shown, how fast the first words come, the opening words, style) and their results (views, average watch time in seconds, % watched to the end, likes, comments, shares, saves, new followers):
 ${JSON.stringify(data)}
@@ -2596,8 +2639,8 @@ $('#clipBtn').onclick = async () => {
   if (!chunks.length) { cs.textContent = 'Create captions first (Auto-make or tab 2).'; cs.className = 'status err'; return; }
   cs.textContent = 'Reading the transcript…'; cs.className = 'status'; $('#clipBtn').disabled = true;
   try {
-    const r = await askJSON(`Below is the transcript of a long video of a politician or public figure speaking, as Greek captions with start and end times in seconds. Pick up to 5 segments that would each work as a standalone, informative short video of 20 to 60 seconds. Each segment must start at the beginning of a sentence, end at the end of a sentence, make one clear point (ideally a concrete fact, figure or proposal) and make sense without the rest of the video.
-Return ONLY JSON: {"clips": [{"start": seconds, "end": seconds, "title": "neutral factual Greek title, max 8 words", "why": "one short English sentence"}]}, best first. Use caption start and end times exactly.
+    const r = await askJSON(`Below is the transcript of a long video of a politician or public figure speaking, as captions in ${langName()} with start and end times in seconds. Pick up to 5 segments that would each work as a standalone, informative short video of 20 to 60 seconds. Each segment must start at the beginning of a sentence, end at the end of a sentence, make one clear point (ideally a concrete fact, figure or proposal) and make sense without the rest of the video.
+Return ONLY JSON: {"clips": [{"start": seconds, "end": seconds, "title": "neutral factual title in ${langName()}, max 8 words", "why": "one short English sentence"}]}, best first. Use caption start and end times exactly.
 
 Captions (index | start | end | text):
 ${capList(true)}`);
@@ -2827,8 +2870,8 @@ $('#cutUndo').onclick = () => { const st = cutUndo.pop(); if (!st) return; const
 syncSel();
 
 // ---------- init ----------
-bindInputs(); setRes(); renderChunkList(); renderOverlayList(); renderFactList(); renderZoomList(); renderTracks(); ensureFont().then(draw); startLoop();
-window.__ss = { S, timeline, keptLen: () => keptLen(), get manualCuts() { return manualCuts; }, get zooms() { return zooms; }, get cuts() { return cuts; }, get facts() { return facts; }, applyReview, outTotal, get chunks() { return chunks; }, set chunks(c) { chunks = c; renderChunkList(); }, get words() { return words; }, render, loadVideo };
+bindInputs(); setRes(); langUI(); renderChunkList(); renderOverlayList(); renderFactList(); renderZoomList(); renderTracks(); ensureFont().then(draw); startLoop();
+window.__ss = { S, timeline, caps: x => capsText(x), earlier: g => earlierText(g), keptLen: () => keptLen(), get manualCuts() { return manualCuts; }, get zooms() { return zooms; }, get cuts() { return cuts; }, get facts() { return facts; }, applyReview, outTotal, get chunks() { return chunks; }, set chunks(c) { chunks = c; renderChunkList(); }, get words() { return words; }, render, loadVideo };
 })();
 </script>
 </body>
