@@ -7,7 +7,7 @@ Vertical (9:16) for Reels, TikTok and Shorts, or widescreen (16:9) for YouTube a
 
 ![The StatementCut editor](docs/editor.png)
 
-**Try it:** https://notgeorgie2000.github.io/StatementCut-/
+**Try it:** https://notgeorgie2000.github.io/StatementCut/
 
 ---
 
