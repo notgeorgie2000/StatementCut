@@ -1288,18 +1288,53 @@ function renderSpkSlots() {
     d.querySelectorAll('[data-s]').forEach(inp => { const k = inp.dataset.s; inp.value = sp[k]; inp.oninput = () => { sp[k] = inp.value; renderSpeakerLabelNames(); draw(); }; });
     d.querySelector('button').onclick = () => addSpeakerLabel(i + 1, false);
     box.appendChild(d);
+    if (i > 0) { // Speakers 2 and 3: a set appearance, like the name tag
+      const r = document.createElement('div'); r.className = 'row spk-time'; r.dataset.slot = i + 1; r.style.margin = '0 0 8px 94px';
+      r.innerHTML = `<span class="hint">Appears at (s)</span><input type="number" step="0.1" min="0" data-t="at" placeholder="—" style="width:90px"><span class="hint">Duration (s)</span><input type="number" step="0.1" min="0.3" data-t="dur" placeholder="—" style="width:90px"><span class="hint" data-t="note"></span>`;
+      r.querySelectorAll('input').forEach(inp => inp.onchange = () => setSpeakerTime(i + 1, r));
+      box.appendChild(r);
+    }
   });
+  updateSpkSlotTimes();
+}
+const firstLabelOf = slot => speakerLabels.filter(x => x.slot === slot).sort((a, b) => a.s - b.s)[0];
+function updateSpkSlotTimes() {
+  $$('#spkSlots .spk-time').forEach(r => {
+    const slot = +r.dataset.slot, l = firstLabelOf(slot), n = speakerLabels.filter(x => x.slot === slot).length;
+    const at = r.querySelector('[data-t=at]'), du = r.querySelector('[data-t=dur]');
+    if (document.activeElement !== at) at.value = l ? l.s : '';
+    if (document.activeElement !== du) du.value = l ? +(l.e - l.s).toFixed(2) : '';
+    r.querySelector('[data-t=note]').textContent = n > 1 ? `First of ${n} appearances; the others are in the list below.` : '';
+  });
+}
+function setSpeakerTime(slot, r) {
+  const sp = spkSlots[slot - 1], at = r.querySelector('[data-t=at]'), du = r.querySelector('[data-t=dur]');
+  let l = firstLabelOf(slot);
+  if (at.value === '') { // clearing "Appears at" removes this appearance
+    if (l) speakerLabels = speakerLabels.filter(x => x !== l);
+    renderSpeakerLabels(); draw(); return;
+  }
+  if (!hasVideo) { alert('Load a video first.'); updateSpkSlotTimes(); return; }
+  if (!sp.name.trim() && !sp.role.trim()) { alert(`Type Speaker ${slot}'s name (or pick a saved speaker) first.`); at.value = ''; du.value = ''; return; }
+  const t0 = clamp(+at.value || 0, 0, Math.max(0, duration - 0.3)), len = du.value === '' ? 4 : Math.max(0.3, +du.value || 4);
+  const isNew = !l; if (isNew) { l = { id: ++spkLabelId, slot }; speakerLabels.push(l); }
+  l.s = +t0.toFixed(2); l.e = +Math.min(duration, t0 + len).toFixed(2);
+  // update the list in place, so a click into it while this field loses focus is not lost to a re-render
+  const row = !isNew && $(`#spkLabelList [data-id="${l.id}"]`);
+  if (row) { row.querySelector('[data-l=s]').value = l.s; row.querySelector('[data-l=e]').value = l.e; updateSpkSlotTimes(); } else renderSpeakerLabels();
+  draw();
 }
 function renderSpeakerLabelNames() { $$('#spkLabelList select[data-l=slot]').forEach(sel => [...sel.options].forEach((o, i) => { const w = spkSlots[i]; o.textContent = `Speaker ${i + 1}` + (w.name ? ': ' + w.name : ''); })); }
 function renderSpeakerLabels() {
   const box = $('#spkLabelList'); if (!box) return; box.innerHTML = '';
+  updateSpkSlotTimes();
   if (!speakerLabels.length) { box.innerHTML = '<div class="hint">No speaker labels yet.</div>'; return; }
   speakerLabels.sort((x, y) => x.s - y.s).forEach(l => {
-    const d = document.createElement('div'); d.className = 'media-item'; d.style.gridTemplateColumns = '1fr auto';
+    const d = document.createElement('div'); d.className = 'media-item'; d.style.gridTemplateColumns = '1fr auto'; d.dataset.id = l.id;
     d.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px"><div class="cfg">${l.slot ? '<select data-l="slot" style="width:auto"><option value="1"></option><option value="2"></option><option value="3"></option></select>' : '<input type="text" data-l="name" placeholder="Name" style="flex:1;min-width:130px"><input type="text" data-l="role" placeholder="Title / role" style="flex:1;min-width:130px">'}</div>
       <div class="cfg"><span class="hint">from</span><input type="number" step="0.1" data-l="s"><span class="hint">to</span><input type="number" step="0.1" data-l="e"><button class="btn small" data-b="s">⏱ Start at playhead</button><button class="btn small" data-b="e">⏱ End at playhead</button></div></div>
       <div class="acts"><button class="btn small" title="Jump">▶</button> <button class="btn small" title="Delete">🗑 Delete</button></div>`;
-    d.querySelectorAll('[data-l]').forEach(inp => { const k = inp.dataset.l; inp.value = l[k]; inp.oninput = inp.onchange = () => { l[k] = inp.type === 'number' || k === 'slot' ? +inp.value : inp.value; draw(); }; });
+    d.querySelectorAll('[data-l]').forEach(inp => { const k = inp.dataset.l; inp.value = l[k]; inp.oninput = inp.onchange = () => { l[k] = inp.type === 'number' || k === 'slot' ? +inp.value : inp.value; updateSpkSlotTimes(); draw(); }; });
     d.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const k = b.dataset.b, tt = +v.currentTime.toFixed(2); if (k === 's') l.s = tt; else if (tt > l.s + 0.3) l.e = tt; renderSpeakerLabels(); draw(); });
     const [bj, bd] = d.querySelectorAll('.acts button');
     bj.onclick = () => seek(l.s + 0.05);
@@ -1719,7 +1754,7 @@ function render(t, outOverride) {
   const quoted = inHook && S.hookQuote && drawHookQuote(t, W, H, s, hk);
   let capBottom = 0;
   if (c && !quoted && !act.some(o => o.hideCaps) && !inBridge) capBottom = drawCaption(c, t, W, H, s) || 0;
-  if (!inBridge && !quoted && !act.some(o => o.hideCaps)) { const sl = speakerLabels.find(x => t >= x.s && t < x.e && (labelWho(x).name || labelWho(x).role)); if (sl) drawSpeakerLabel(sl, t, W, H, s, capBottom); }
+  if (!inBridge && !quoted && !act.some(o => o.hideCaps)) { const sl = speakerLabels.filter(x => t >= x.s && t < x.e && (labelWho(x).name || labelWho(x).role)).sort((a, b) => b.s - a.s)[0]; if (sl) drawSpeakerLabel(sl, t, W, H, s, capBottom); }
 
   // name tag
   if (S.ltName.trim() && outT >= S.ltStart && outT < S.ltStart + S.ltDur) drawNameTag(outT - S.ltStart, S.ltDur, W, H, s);
@@ -2008,7 +2043,8 @@ function drawSpeakerLabel(sl, t, W, H, s, capBottom = 0) {
   const who = labelWho(sl), name = tx(String(who.name || '').trim()), role = String(who.role || '').trim(), sep = name && role ? '  ·  ' : '';
   setFont(fs, 800); const wn = ctx.measureText(name + sep).width;
   setFont(fs, 600); const wr = ctx.measureText(role).width;
-  const pad = fs * 0.55, w = wn + wr, x = (W - w) / 2, a = clamp((t - sl.s) / 0.25) * clamp((sl.e - t) / 0.2);
+  const from = Math.max(sl.s, ...speakerLabels.filter(o => o !== sl && o.e <= t + 1e-3 && o.e > sl.s && o.s > sl.s).map(o => o.e)); // fade back in after a timed appearance
+  const pad = fs * 0.55, w = wn + wr, x = (W - w) / 2, a = clamp((t - from) / 0.25) * clamp((sl.e - t) / 0.2);
   ctx.save(); ctx.globalAlpha = a; ctx.textBaseline = 'middle';
   if (S.spkLabelStyle !== 'plain') { ctx.fillStyle = S.spkLabelStyle === 'brand' ? S.brand : 'rgba(12,14,18,.78)'; rr(ctx, x - pad, y - fs * 0.85, w + pad * 2, fs * 1.7, fs * 0.5); ctx.fill(); }
   else { ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = fs * 0.4; }
