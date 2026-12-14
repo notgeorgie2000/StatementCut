@@ -2039,32 +2039,56 @@ function drawCard(p, W, H, s, src) {
 }
 // name · title in a small line just below the captions (fixed height, so it doesn't jump with 1- or 2-line captions)
 function drawSpeakerLabel(sl, t, W, H, s, capBottom = 0) {
-  const fs = S.spkLabelSize * s, y = Math.max(H * S.capY + S.capSize * s * 1.12, capBottom) + 16 * s + fs * 0.7; // steady, but never on top of a longer caption
   const who = labelWho(sl), name = tx(String(who.name || '').trim()), role = String(who.role || '').trim(), sep = name && role ? '  ·  ' : '';
-  setFont(fs, 800); const wn = ctx.measureText(name + sep).width;
-  setFont(fs, 600); const wr = ctx.measureText(role).width;
+  const maxW = W - 2 * Math.max(36 * s, W * 0.05); // the label always stays inside the frame
+  const base = S.spkLabelSize * s; let fs = base;
+  const widths = () => { setFont(fs, 800); const a = ctx.measureText(name + sep).width, n = ctx.measureText(name).width; setFont(fs, 600); return { one: a + ctx.measureText(role).width, n, r: ctx.measureText(role).width }; };
+  let lines, m = widths();
+  // 1) one line ("Name · Title"), shrinking a little if needed
+  while (m.one + fs * 1.1 > maxW && fs > base * 0.85) { fs *= 0.96; m = widths(); }
+  if (m.one + fs * 1.1 <= maxW) lines = [[{ t: name + sep, w: 800 }, { t: role, w: 600 }]];
+  else { // 2) name on top, title underneath, shrinking further if needed; 3) wrap whatever is still too long
+    fs = base; m = widths();
+    while (Math.max(m.n, m.r) + fs * 1.1 > maxW && fs > base * 0.85) { fs *= 0.96; m = widths(); }
+    setFont(fs, 800); const nl = name ? wrapText(name, maxW - fs * 1.1) : [];
+    setFont(fs, 600); const rl = role ? wrapText(role, maxW - fs * 1.1) : [];
+    lines = [...nl.map(x => [{ t: x, w: 800 }]), ...rl.map(x => [{ t: x, w: 600 }])];
+  }
+  lines.forEach(L => L.forEach(seg => { setFont(fs, seg.w); seg.wd = ctx.measureText(seg.t).width; }));
+  const lw = lines.map(L => L.reduce((a, seg) => a + seg.wd, 0)), pad = fs * 0.55, lh = fs * 1.3, bh = fs * 1.7 + (lines.length - 1) * lh, bw = Math.max(...lw) + pad * 2;
+  let y = Math.max(H * S.capY + S.capSize * s * 1.12, capBottom) + 16 * s + fs * 0.7; // centre of the first line: steady, never on top of a longer caption
+  y = Math.min(y, H - 24 * s - bh + fs * 0.85); // and never below the bottom of the frame
   const from = Math.max(sl.s, ...speakerLabels.filter(o => o !== sl && o.e <= t + 1e-3 && o.e > sl.s && o.s > sl.s).map(o => o.e)); // fade back in after a timed appearance
-  const pad = fs * 0.55, w = wn + wr, x = (W - w) / 2, a = clamp((t - from) / 0.25) * clamp((sl.e - t) / 0.2);
+  const a = clamp((t - from) / 0.25) * clamp((sl.e - t) / 0.2);
   ctx.save(); ctx.globalAlpha = a; ctx.textBaseline = 'middle';
-  if (S.spkLabelStyle !== 'plain') { ctx.fillStyle = S.spkLabelStyle === 'brand' ? S.brand : 'rgba(12,14,18,.78)'; rr(ctx, x - pad, y - fs * 0.85, w + pad * 2, fs * 1.7, fs * 0.5); ctx.fill(); }
+  if (S.spkLabelStyle !== 'plain') { ctx.fillStyle = S.spkLabelStyle === 'brand' ? S.brand : 'rgba(12,14,18,.78)'; rr(ctx, (W - bw) / 2, y - fs * 0.85, bw, bh, Math.min(fs * 0.5, bh / 2)); ctx.fill(); }
   else { ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = fs * 0.4; }
-  setFont(fs, 800); ctx.fillStyle = '#fff'; ctx.fillText(name + sep, x, y);
-  setFont(fs, 600); ctx.fillStyle = S.spkLabelStyle === 'brand' ? 'rgba(255,255,255,.92)' : '#d4d8de'; ctx.fillText(role, x + wn, y);
+  lines.forEach((L, i) => {
+    let x = (W - lw[i]) / 2;
+    L.forEach(seg => { setFont(fs, seg.w); ctx.fillStyle = seg.w === 800 ? '#fff' : S.spkLabelStyle === 'brand' ? 'rgba(255,255,255,.92)' : '#d4d8de'; ctx.fillText(seg.t, x, y + i * lh); x += seg.wd; });
+  });
   ctx.restore();
 }
 function drawNameTag(a, dur, W, H, s) {
-  const inK = easeOut(a / 0.35), outK = clamp((dur - a) / 0.3), x0 = 60 * s, y = H * S.ltY;
-  const nameS = 50 * s, roleS = 34 * s;
-  setFont(nameS, 900); const nw = ctx.measureText(tx(S.ltName)).width;
-  setFont(roleS, 600); const rw = S.ltRole ? ctx.measureText(S.ltRole).width : 0;
-  const pad = 26 * s, bw = Math.max(nw, rw) + pad * 2, bh = nameS * 1.2 + (S.ltRole ? roleS * 1.4 : 0) + pad;
+  const inK = easeOut(a / 0.35), outK = clamp((dur - a) / 0.3), x0 = 60 * s;
+  const pad = 26 * s, maxText = W - x0 * 2 - pad * 2; // the tag always stays inside the frame
+  const name = tx(S.ltName), role = String(S.ltRole || '');
+  let nameS = 50 * s, roleS = 34 * s;
+  setFont(nameS, 900); let nw = ctx.measureText(name).width;
+  if (nw > maxText) { nameS = Math.max(nameS * 0.8, nameS * maxText / nw); roleS = Math.min(roleS, nameS * 0.8); }
+  setFont(nameS, 900); const nl = wrapText(name, maxText);
+  setFont(roleS, 600); const rl = role ? wrapText(role, maxText) : [];
+  setFont(nameS, 900); nw = Math.max(...nl.map(l => ctx.measureText(l).width));
+  setFont(roleS, 600); const rw = rl.length ? Math.max(...rl.map(l => ctx.measureText(l).width)) : 0;
+  const nlh = nameS * 1.2, rlh = roleS * 1.35, bw = Math.max(nw, rw) + pad * 2, bh = nl.length * nlh + (rl.length ? rl.length * rlh + roleS * 0.1 : 0) + pad;
+  const y = Math.max(20 * s, Math.min(H * S.ltY, H - bh - 24 * s));
   ctx.save(); ctx.globalAlpha = outK; ctx.translate(-(1 - inK) * (bw + x0), 0);
   ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 24 * s;
   ctx.fillStyle = 'rgba(12,14,18,.88)'; rr(ctx, x0, y, bw, bh, 18 * s); ctx.fill(); ctx.shadowColor = 'transparent';
   ctx.fillStyle = S.brand; rr(ctx, x0, y, 12 * s, bh, 6 * s); ctx.fill();
   ctx.textBaseline = 'top';
-  setFont(nameS, 900); ctx.fillStyle = '#fff'; ctx.fillText(tx(S.ltName), x0 + pad, y + pad * 0.6);
-  if (S.ltRole) { setFont(roleS, 600); ctx.fillStyle = '#c9ced6'; ctx.fillText(S.ltRole, x0 + pad, y + pad * 0.6 + nameS * 1.25); }
+  setFont(nameS, 900); ctx.fillStyle = '#fff'; nl.forEach((l, i) => ctx.fillText(l, x0 + pad, y + pad * 0.6 + i * nlh));
+  setFont(roleS, 600); ctx.fillStyle = '#c9ced6'; rl.forEach((l, i) => ctx.fillText(l, x0 + pad, y + pad * 0.6 + nl.length * nlh + roleS * 0.05 + i * rlh));
   ctx.restore();
 }
 
