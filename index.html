@@ -391,6 +391,12 @@ input[data-f=source]:placeholder-shown{border-color:var(--danger)}
       </div>
       <div class="row"><label>Vertical position</label><input type="range" data-k="ltY" min="0.1" max="0.9" step="0.01"></div>
 
+      <h3>Speaker under the captions</h3>
+      <p class="hint">Shows who is speaking in a small line just below the captions, e.g. "Μαρία Γεωργίου · Βουλευτής". For interviews or panels, add one each time the speaker changes. Tip: if you use these, you may not need the bottom-left name tag above.</p>
+      <div class="row"><select id="spkLabelPick" style="width:auto"></select><button class="btn" id="addSpkLabel">+ Add at playhead</button><button class="btn small" id="spkLabelWhole">+ For the whole video</button></div>
+      <div class="row"><label>Style</label><select data-k="spkLabelStyle" style="width:auto"><option value="pill">Dark label</option><option value="plain">Text only</option><option value="brand">Brand colour</option></select><label style="min-width:auto">Size</label><input type="range" data-k="spkLabelSize" min="24" max="60" step="1" style="width:120px"></div>
+      <div id="spkLabelList"></div>
+
       <h3>Call to action</h3>
       <div class="row"><label>Call to action</label><input type="text" data-k="ctaText" placeholder="π.χ. Ακολούθησε για περισσότερα 👉" style="flex:1"></div>
       <div class="row"><label>CTA last (s)</label><input type="number" data-k="ctaDur" min="0" step="0.5" style="width:90px"><span class="hint">Shown at the end of the video</span></div>
@@ -541,6 +547,7 @@ const greekUpper = s => s.normalize('NFD').replace(/[́͂̓̔̀]/g, '').toUpperC
 
 // ---------- state ----------
 const DEFAULTS = {
+  spkLabelStyle: 'pill', spkLabelSize: 34,
   layout: 'blur', zoom: 100, offsetX: 0, offsetY: 0, trimStart: 0, trimEnd: 0,
   wordsPer: 3, capStyle: 'shadow', font: 'Google Sans', capSize: 74, capY: 0.68, stroke: 0.6, upper: false, karaoke: false,
   textColor: '#ffffff', hlColor: '#ffffff', emphColor: '#ffd84d', brand: '#1e6bff', logoCorner: 'tr', logoSize: 100,
@@ -552,7 +559,7 @@ const DEFAULTS = {
   autoZoom: 'off', punch: false, shake: false, popSfx: false, whooshSfx: false, sfxVol: 0.4, progress: 'off',
   ctaText: '', ctaDur: 3, musicVol: 0.12, res: '1080'
 };
-const STYLE_KEYS = ['layout',  'wordsPer', 'capStyle', 'font', 'capSize', 'capY', 'stroke', 'upper', 'karaoke', 'textColor', 'hlColor', 'emphColor', 'brand', 'logoCorner', 'logoSize', 'hookStyle', 'hookSize', 'hookY', 'ltY', 'autoZoom', 'punch', 'shake', 'popSfx', 'whooshSfx', 'sfxVol', 'progress', 'ctaText', 'ctaDur', 'musicVol', 'res', 'coldFx', 'musicDuck', 'musicFade', 'zoomFx', 'brollCaps', 'bridgeText', 'hookBadge', 'hookBars', 'aspect', 'hookLook', 'hookQuote', 'hookSpot', 'hookRing', 'lang'];
+const STYLE_KEYS = ['layout',  'wordsPer', 'capStyle', 'font', 'capSize', 'capY', 'stroke', 'upper', 'karaoke', 'textColor', 'hlColor', 'emphColor', 'brand', 'logoCorner', 'logoSize', 'hookStyle', 'hookSize', 'hookY', 'ltY', 'autoZoom', 'punch', 'shake', 'popSfx', 'whooshSfx', 'sfxVol', 'progress', 'ctaText', 'ctaDur', 'musicVol', 'res', 'coldFx', 'musicDuck', 'musicFade', 'zoomFx', 'brollCaps', 'bridgeText', 'hookBadge', 'hookBars', 'aspect', 'hookLook', 'hookQuote', 'hookSpot', 'hookRing', 'lang', 'spkLabelStyle', 'spkLabelSize'];
 let S = { ...DEFAULTS };
 try { const saved = JSON.parse(store.get('ss_style') || 'null'); if (saved) Object.assign(S, saved); } catch {}
 try { const lg = store.get('ss_logo'); if (lg) loadLogo(lg); } catch {}
@@ -670,7 +677,7 @@ function loadVideo(file) {
     $('#scrub').max = duration;
     $('#empty').style.display = 'none';
     $('#videoInfo').textContent = `${file.name} · ${v.videoWidth}×${v.videoHeight} · ${fmt(duration)}`;
-    S.coldOn = false; S.coldS = 0; S.coldE = 0; zooms = []; brollIdeas = []; playHook = false;
+    S.coldOn = false; S.coldS = 0; S.coldE = 0; zooms = []; brollIdeas = []; playHook = false; speakerLabels = []; renderSpeakerLabels();
     syncInputs(); renderZoomList(); renderBrollIdeas(); hookChanged(); openCutTab(); v.currentTime = 0.01;
   };
   v.onseeked = draw;
@@ -1263,6 +1270,38 @@ function renderBrollIdeas() {
   });
 }
 
+// ---------- speaker labels under the captions ----------
+let speakerLabels = [], spkLabelId = 0; // [{id, name, role, s, e}]
+function renderSpeakerLabels() {
+  const box = $('#spkLabelList'); if (!box) return; box.innerHTML = '';
+  if (!speakerLabels.length) { box.innerHTML = '<div class="hint">No speaker labels yet.</div>'; return; }
+  speakerLabels.sort((x, y) => x.s - y.s).forEach(l => {
+    const d = document.createElement('div'); d.className = 'media-item'; d.style.gridTemplateColumns = '1fr auto';
+    d.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px"><div class="cfg"><input type="text" data-l="name" placeholder="Name" style="flex:1;min-width:130px"><input type="text" data-l="role" placeholder="Title / role" style="flex:1;min-width:130px"></div>
+      <div class="cfg"><span class="hint">from</span><input type="number" step="0.1" data-l="s"><span class="hint">to</span><input type="number" step="0.1" data-l="e"><button class="btn small" data-b="s">⏱ Start at playhead</button><button class="btn small" data-b="e">⏱ End at playhead</button></div></div>
+      <div class="acts"><button class="btn small" title="Jump">▶</button> <button class="btn small" title="Delete">🗑 Delete</button></div>`;
+    d.querySelectorAll('[data-l]').forEach(inp => { const k = inp.dataset.l; inp.value = l[k]; inp.oninput = () => { l[k] = inp.type === 'number' ? +inp.value : inp.value; draw(); }; });
+    d.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const k = b.dataset.b, tt = +v.currentTime.toFixed(2); if (k === 's') l.s = tt; else if (tt > l.s + 0.3) l.e = tt; renderSpeakerLabels(); draw(); });
+    const [bj, bd] = d.querySelectorAll('.acts button');
+    bj.onclick = () => seek(l.s + 0.05);
+    bd.onclick = () => { speakerLabels = speakerLabels.filter(x => x !== l); renderSpeakerLabels(); draw(); };
+    box.appendChild(d);
+  });
+}
+function addSpeakerLabel(whole) {
+  if (!hasVideo) return;
+  const i = $('#spkLabelPick').value, sp = i !== '' ? speakers()[+i] : null;
+  const name = sp ? sp.name : (S.ltName || '').trim(), role = sp ? sp.role : (S.ltRole || '').trim();
+  const t = whole ? 0 : +v.currentTime.toFixed(2);
+  const next = speakerLabels.filter(x => x.s > t + 0.05).sort((a, b) => a.s - b.s)[0];
+  // a new speaker at the playhead ends the previous label there
+  if (!whole) speakerLabels.forEach(x => { if (x.s < t && x.e > t) x.e = t; });
+  speakerLabels.push({ id: ++spkLabelId, name, role, s: t, e: +(whole ? duration : next ? next.s : duration).toFixed(2) });
+  renderSpeakerLabels(); draw();
+}
+$('#addSpkLabel').onclick = () => addSpeakerLabel(false);
+$('#spkLabelWhole').onclick = () => addSpeakerLabel(true);
+
 // ---------- zoom cuts ----------
 const zoomStyle = m => m.style || (m.smooth ? 'smooth' : 'cut');
 function sentences() {
@@ -1424,7 +1463,7 @@ $('#saveStyle').onclick = () => {
 
 // ---------- project save/load ----------
 $('#saveProject').onclick = () => {
-  const data = { app: 'shorts-studio', version: 1, settings: S, words, chunks: chunks.map(c => ({ start: c.start, end: c.end, text: c.text, wt: c.wt })), overlays: overlays.map(o => ({ name: o.name, type: o.type, start: o.start, end: o.end, mode: o.mode, source: o.source, clipIn: o.clipIn, fade: o.fade, fit: o.fit, hideCaps: o.hideCaps })), facts, cuts, manualCuts, zooms, brollIdeas, post: $('#postText').value, video: v.dataset.name || '' };
+  const data = { app: 'shorts-studio', version: 1, settings: S, words, chunks: chunks.map(c => ({ start: c.start, end: c.end, text: c.text, wt: c.wt })), overlays: overlays.map(o => ({ name: o.name, type: o.type, start: o.start, end: o.end, mode: o.mode, source: o.source, clipIn: o.clipIn, fade: o.fade, fit: o.fit, hideCaps: o.hideCaps })), facts, cuts, manualCuts, zooms, brollIdeas, speakerLabels, post: $('#postText').value, video: v.dataset.name || '' };
   saveFile(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), 'project.json');
 };
 $('#loadProject').onchange = async e => {
@@ -1441,7 +1480,8 @@ $('#loadProject').onchange = async e => {
     d.cuts = arr(d.cuts).map(c => ({ s: num(c.s), e: num(c.e) })); d.manualCuts = arr(d.manualCuts).map(c => ({ s: num(c.s), e: num(c.e) }));
     d.zooms = arr(d.zooms).map(m => ({ id: num(m.id), s: num(m.s), e: num(m.e), z: num(m.z) || 1.3, style: ['cut', 'smooth', 'gradual'].includes(m.style) ? m.style : 'cut', fy: num(m.fy) || 0.42, fx: ['none', 'whoosh', 'flash', 'punch', 'blur'].includes(m.fx) ? m.fx : 'none' }));
     d.brollIdeas = arr(d.brollIdeas).map(b => ({ t: num(b.t), idea: str(b.idea) })); d.post = str(d.post); d.video = str(d.video);
-    words = d.words; chunks = d.chunks; facts = d.facts; renderFactList(); cuts = d.cuts || []; manualCuts = d.manualCuts || []; cutInfo(); renderCutList(); if (d.post) $('#postText').value = d.post;
+    words = d.words; chunks = d.chunks; facts = d.facts;
+    speakerLabels = arr(d.speakerLabels).map((l, i) => ({ id: i + 1, name: str(l.name), role: str(l.role), s: num(l.s), e: num(l.e) })); spkLabelId = speakerLabels.length; renderSpeakerLabels(); renderFactList(); cuts = d.cuts || []; manualCuts = d.manualCuts || []; cutInfo(); renderCutList(); if (d.post) $('#postText').value = d.post;
     zooms = d.zooms || []; zoomId = zooms.reduce((x, m) => Math.max(x, m.id || 0), 0); brollIdeas = d.brollIdeas || []; renderZoomList(); renderBrollIdeas(); hookChanged();
     syncInputs(); renderChunkList(); setRes(); ensureFont().then(draw);
     const miss = (d.overlays || []).length ? ` It also used ${(d.overlays || []).length} image/clip(s); add them again in tab 5.` : '';
@@ -1652,7 +1692,9 @@ function render(t, outOverride) {
 
   // captions
   const quoted = inHook && S.hookQuote && drawHookQuote(t, W, H, s, hk);
-  if (c && !quoted && !act.some(o => o.hideCaps) && !inBridge) drawCaption(c, t, W, H, s);
+  let capBottom = 0;
+  if (c && !quoted && !act.some(o => o.hideCaps) && !inBridge) capBottom = drawCaption(c, t, W, H, s) || 0;
+  if (!inBridge && !quoted && !act.some(o => o.hideCaps)) { const sl = speakerLabels.find(x => t >= x.s && t < x.e && (x.name || x.role)); if (sl) drawSpeakerLabel(sl, t, W, H, s, capBottom); }
 
   // name tag
   if (S.ltName.trim() && outT >= S.ltStart && outT < S.ltStart + S.ltDur) drawNameTag(outT - S.ltStart, S.ltDur, W, H, s);
@@ -1736,6 +1778,7 @@ function drawCaption(c, t, W, H, s) {
     ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(txt, -ew / 2, 0); ctx.restore();
   }
   ctx.restore();
+  return top + totalH; // bottom of the caption block
 }
 
 function wrapText(text, maxW) {
@@ -1932,6 +1975,20 @@ function drawCard(p, W, H, s, src) {
   ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(W / 2 - 60 * s * easeOut((p - tin) / 0.2), py + 34 * s, 120 * s * easeOut((p - tin) / 0.2), 6 * s);
   ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
   lines.forEach((l, i) => ctx.fillText(l, W / 2 - ctx.measureText(l).width / 2, py + 70 * s + lh * (i + 0.5)));
+  ctx.restore();
+}
+// name · title in a small line just below the captions (fixed height, so it doesn't jump with 1- or 2-line captions)
+function drawSpeakerLabel(sl, t, W, H, s, capBottom = 0) {
+  const fs = S.spkLabelSize * s, y = Math.max(H * S.capY + S.capSize * s * 1.12, capBottom) + 16 * s + fs * 0.7; // steady, but never on top of a longer caption
+  const name = tx(String(sl.name || '').trim()), role = String(sl.role || '').trim(), sep = name && role ? '  ·  ' : '';
+  setFont(fs, 800); const wn = ctx.measureText(name + sep).width;
+  setFont(fs, 600); const wr = ctx.measureText(role).width;
+  const pad = fs * 0.55, w = wn + wr, x = (W - w) / 2, a = clamp((t - sl.s) / 0.25) * clamp((sl.e - t) / 0.2);
+  ctx.save(); ctx.globalAlpha = a; ctx.textBaseline = 'middle';
+  if (S.spkLabelStyle !== 'plain') { ctx.fillStyle = S.spkLabelStyle === 'brand' ? S.brand : 'rgba(12,14,18,.78)'; rr(ctx, x - pad, y - fs * 0.85, w + pad * 2, fs * 1.7, fs * 0.5); ctx.fill(); }
+  else { ctx.shadowColor = 'rgba(0,0,0,.85)'; ctx.shadowBlur = fs * 0.4; }
+  setFont(fs, 800); ctx.fillStyle = '#fff'; ctx.fillText(name + sep, x, y);
+  setFont(fs, 600); ctx.fillStyle = S.spkLabelStyle === 'brand' ? 'rgba(255,255,255,.92)' : '#d4d8de'; ctx.fillText(role, x + wn, y);
   ctx.restore();
 }
 function drawNameTag(a, dur, W, H, s) {
@@ -2430,7 +2487,7 @@ function features() {
     topic: curTopic, speaker: S.ltName, role: S.ltRole, durationS: +outTotal().toFixed(1), pausesCut: cuts.length, manualCuts: manualCuts.length, removedS: +Math.max(0, duration - keptLen()).toFixed(1),
     captions: inRange.length, emphasised: inRange.reduce((n, c) => n + emphWords(c.text).length, 0),
     titleShown: !!S.hookText.trim(), titleText: S.hookText.trim(), factCards: facts.length, factCardsWithSource: facts.filter(f => (f.source || '').trim()).length,
-    format: S.aspect, lang: S.lang, images: overlays.length, hookS: hookActive() ? +(S.coldE - S.coldS).toFixed(1) : 0, hookStyle: hookActive() ? [S.coldFx, S.hookBadge.trim() ? 'label' : '', S.hookBars ? 'bars' : '', S.hookLook !== 'color' ? S.hookLook : '', S.hookQuote ? 'quote' : '', S.hookSpot ? 'spotlight' : '', S.hookRing ? 'ring' : ''].filter(Boolean).join('+') : '', zoomCuts: zooms.length, zoomOuts: zooms.filter(m => m.z < 1).length, brollNoCaptions: overlays.filter(o => o.hideCaps).length, zoomEffects: [...new Set(zooms.map(m => m.fx || 'none'))].join(','), sourceLine: !!S.srcText.trim(), music: !!music.getAttribute('src'), nameTag: !!S.ltName.trim(), cta: !!S.ctaText.trim(),
+    format: S.aspect, lang: S.lang, images: overlays.length, hookS: hookActive() ? +(S.coldE - S.coldS).toFixed(1) : 0, hookStyle: hookActive() ? [S.coldFx, S.hookBadge.trim() ? 'label' : '', S.hookBars ? 'bars' : '', S.hookLook !== 'color' ? S.hookLook : '', S.hookQuote ? 'quote' : '', S.hookSpot ? 'spotlight' : '', S.hookRing ? 'ring' : ''].filter(Boolean).join('+') : '', zoomCuts: zooms.length, speakerLabels: speakerLabels.length, zoomOuts: zooms.filter(m => m.z < 1).length, brollNoCaptions: overlays.filter(o => o.hideCaps).length, zoomEffects: [...new Set(zooms.map(m => m.fx || 'none'))].join(','), sourceLine: !!S.srcText.trim(), music: !!music.getAttribute('src'), nameTag: !!S.ltName.trim(), cta: !!S.ctaText.trim(),
     firstWordsAtS: first ? +Math.max(0, outTime(first.start)).toFixed(1) : null,
     opening: inRange.slice(0, 4).map(c => plain(c.text)).join(' '),
     transcript: inRange.map(c => plain(c.text)).join(' ').slice(0, 2000),
@@ -2673,7 +2730,7 @@ $('#postCopy').onclick = async () => { try { await navigator.clipboard.writeText
 const speakers = () => { try { return JSON.parse(store.get('ss_speakers') || '[]'); } catch { return []; } };
 function renderSpeakers() {
   const list = speakers();
-  ['#aSpeaker', '#spkSel'].forEach(id => {
+  ['#aSpeaker', '#spkSel', '#spkLabelPick'].forEach(id => {
     const el = $(id), keep = el.value; el.innerHTML = '<option value="">— none —</option>';
     list.forEach((sp, i) => { const o = document.createElement('option'); o.value = i; o.textContent = sp.name + (sp.role ? ' · ' + sp.role : ''); el.appendChild(o); });
     if (keep !== '' && list[+keep]) el.value = keep;
@@ -2870,8 +2927,8 @@ $('#cutUndo').onclick = () => { const st = cutUndo.pop(); if (!st) return; const
 syncSel();
 
 // ---------- init ----------
-bindInputs(); setRes(); langUI(); renderChunkList(); renderOverlayList(); renderFactList(); renderZoomList(); renderTracks(); ensureFont().then(draw); startLoop();
-window.__ss = { S, timeline, caps: x => capsText(x), earlier: g => earlierText(g), keptLen: () => keptLen(), get manualCuts() { return manualCuts; }, get zooms() { return zooms; }, get cuts() { return cuts; }, get facts() { return facts; }, applyReview, outTotal, get chunks() { return chunks; }, set chunks(c) { chunks = c; renderChunkList(); }, get words() { return words; }, render, loadVideo };
+bindInputs(); setRes(); langUI(); renderChunkList(); renderOverlayList(); renderFactList(); renderZoomList(); renderTracks(); renderSpeakerLabels(); ensureFont().then(draw); startLoop();
+window.__ss = { S, timeline, get speakerLabels() { return speakerLabels; }, caps: x => capsText(x), earlier: g => earlierText(g), keptLen: () => keptLen(), get manualCuts() { return manualCuts; }, get zooms() { return zooms; }, get cuts() { return cuts; }, get facts() { return facts; }, applyReview, outTotal, get chunks() { return chunks; }, set chunks(c) { chunks = c; renderChunkList(); }, get words() { return words; }, render, loadVideo };
 })();
 </script>
 </body>
