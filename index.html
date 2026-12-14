@@ -393,8 +393,10 @@ input[data-f=source]:placeholder-shown{border-color:var(--danger)}
 
       <h3>Speaker under the captions</h3>
       <p class="hint">Shows who is speaking in a small line just below the captions, e.g. "Μαρία Γεωργίου · Βουλευτής". For interviews or panels, add one each time the speaker changes. Tip: if you use these, you may not need the bottom-left name tag above.</p>
-      <div class="row"><select id="spkLabelPick" style="width:auto"></select><button class="btn" id="addSpkLabel">+ Add at playhead</button><button class="btn small" id="spkLabelWhole">+ For the whole video</button></div>
+      <div id="spkSlots"></div>
+      <div class="row"><button class="btn small" id="spkLabelWhole">Speaker 1 for the whole video</button><span class="hint">For interviews: go to where each person starts talking and press their button.</span></div>
       <div class="row"><label>Style</label><select data-k="spkLabelStyle" style="width:auto"><option value="pill">Dark label</option><option value="plain">Text only</option><option value="brand">Brand colour</option></select><label style="min-width:auto">Size</label><input type="range" data-k="spkLabelSize" min="24" max="60" step="1" style="width:120px"></div>
+      <h3 style="margin-top:12px">Speaker changes</h3>
       <div id="spkLabelList"></div>
 
       <h3>Call to action</h3>
@@ -1271,36 +1273,58 @@ function renderBrollIdeas() {
 }
 
 // ---------- speaker labels under the captions ----------
-let speakerLabels = [], spkLabelId = 0; // [{id, name, role, s, e}]
+let speakerLabels = [], spkLabelId = 0; // [{id, slot, s, e}] (older labels: {id, name, role, s, e})
+let spkSlots = [{ name: '', role: '' }, { name: '', role: '' }, { name: '', role: '' }]; // Speaker 1, 2, 3
+const labelWho = l => (l.slot ? spkSlots[l.slot - 1] : l) || {};
+function renderSpkSlots() {
+  const box = $('#spkSlots'); if (!box) return; box.innerHTML = '';
+  const saved = speakers();
+  spkSlots.forEach((sp, i) => {
+    const d = document.createElement('div'); d.className = 'row'; d.style.margin = '4px 0';
+    d.innerHTML = `<b style="min-width:84px">Speaker ${i + 1}</b><select style="width:auto" title="Fill from saved speakers"></select><input type="text" data-s="name" placeholder="Name" style="flex:1;min-width:120px"><input type="text" data-s="role" placeholder="Title / role" style="flex:1;min-width:120px"><button class="btn small primary">▶ Speaker ${i + 1} from playhead</button>`;
+    const sel = d.querySelector('select'); sel.innerHTML = '<option value="">Saved…</option>';
+    saved.forEach((x, k) => { const o = document.createElement('option'); o.value = k; o.textContent = x.name + (x.role ? ' · ' + x.role : ''); sel.appendChild(o); });
+    sel.onchange = () => { const x = saved[+sel.value]; if (x) { sp.name = x.name; sp.role = x.role; renderSpkSlots(); renderSpeakerLabels(); draw(); } };
+    d.querySelectorAll('[data-s]').forEach(inp => { const k = inp.dataset.s; inp.value = sp[k]; inp.oninput = () => { sp[k] = inp.value; renderSpeakerLabelNames(); draw(); }; });
+    d.querySelector('button').onclick = () => addSpeakerLabel(i + 1, false);
+    box.appendChild(d);
+  });
+}
+function renderSpeakerLabelNames() { $$('#spkLabelList select[data-l=slot]').forEach(sel => [...sel.options].forEach((o, i) => { const w = spkSlots[i]; o.textContent = `Speaker ${i + 1}` + (w.name ? ': ' + w.name : ''); })); }
 function renderSpeakerLabels() {
   const box = $('#spkLabelList'); if (!box) return; box.innerHTML = '';
   if (!speakerLabels.length) { box.innerHTML = '<div class="hint">No speaker labels yet.</div>'; return; }
   speakerLabels.sort((x, y) => x.s - y.s).forEach(l => {
     const d = document.createElement('div'); d.className = 'media-item'; d.style.gridTemplateColumns = '1fr auto';
-    d.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px"><div class="cfg"><input type="text" data-l="name" placeholder="Name" style="flex:1;min-width:130px"><input type="text" data-l="role" placeholder="Title / role" style="flex:1;min-width:130px"></div>
+    d.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px"><div class="cfg">${l.slot ? '<select data-l="slot" style="width:auto"><option value="1"></option><option value="2"></option><option value="3"></option></select>' : '<input type="text" data-l="name" placeholder="Name" style="flex:1;min-width:130px"><input type="text" data-l="role" placeholder="Title / role" style="flex:1;min-width:130px">'}</div>
       <div class="cfg"><span class="hint">from</span><input type="number" step="0.1" data-l="s"><span class="hint">to</span><input type="number" step="0.1" data-l="e"><button class="btn small" data-b="s">⏱ Start at playhead</button><button class="btn small" data-b="e">⏱ End at playhead</button></div></div>
       <div class="acts"><button class="btn small" title="Jump">▶</button> <button class="btn small" title="Delete">🗑 Delete</button></div>`;
-    d.querySelectorAll('[data-l]').forEach(inp => { const k = inp.dataset.l; inp.value = l[k]; inp.oninput = () => { l[k] = inp.type === 'number' ? +inp.value : inp.value; draw(); }; });
+    d.querySelectorAll('[data-l]').forEach(inp => { const k = inp.dataset.l; inp.value = l[k]; inp.oninput = inp.onchange = () => { l[k] = inp.type === 'number' || k === 'slot' ? +inp.value : inp.value; draw(); }; });
     d.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const k = b.dataset.b, tt = +v.currentTime.toFixed(2); if (k === 's') l.s = tt; else if (tt > l.s + 0.3) l.e = tt; renderSpeakerLabels(); draw(); });
     const [bj, bd] = d.querySelectorAll('.acts button');
     bj.onclick = () => seek(l.s + 0.05);
     bd.onclick = () => { speakerLabels = speakerLabels.filter(x => x !== l); renderSpeakerLabels(); draw(); };
     box.appendChild(d);
   });
+  renderSpeakerLabelNames();
 }
-function addSpeakerLabel(whole) {
+function addSpeakerLabel(slot, whole) {
   if (!hasVideo) return;
-  const i = $('#spkLabelPick').value, sp = i !== '' ? speakers()[+i] : null;
-  const name = sp ? sp.name : (S.ltName || '').trim(), role = sp ? sp.role : (S.ltRole || '').trim();
+  const sp = spkSlots[slot - 1];
+  if (!sp.name.trim() && !sp.role.trim()) {
+    // first time: take the name tag fields, if filled in
+    if (slot === 1 && (S.ltName || S.ltRole)) { sp.name = (S.ltName || '').trim(); sp.role = (S.ltRole || '').trim(); renderSpkSlots(); }
+    else { alert(`Type Speaker ${slot}'s name (or pick a saved speaker) first.`); return; }
+  }
   const t = whole ? 0 : +v.currentTime.toFixed(2);
   const next = speakerLabels.filter(x => x.s > t + 0.05).sort((a, b) => a.s - b.s)[0];
   // a new speaker at the playhead ends the previous label there
   if (!whole) speakerLabels.forEach(x => { if (x.s < t && x.e > t) x.e = t; });
-  speakerLabels.push({ id: ++spkLabelId, name, role, s: t, e: +(whole ? duration : next ? next.s : duration).toFixed(2) });
+  if (whole) speakerLabels = [];
+  speakerLabels.push({ id: ++spkLabelId, slot, s: t, e: +(whole ? duration : next ? next.s : duration).toFixed(2) });
   renderSpeakerLabels(); draw();
 }
-$('#addSpkLabel').onclick = () => addSpeakerLabel(false);
-$('#spkLabelWhole').onclick = () => addSpeakerLabel(true);
+$('#spkLabelWhole').onclick = () => { if (speakerLabels.length && !confirm('Replace all speaker changes with Speaker 1 for the whole video?')) return; addSpeakerLabel(1, true); };
 
 // ---------- zoom cuts ----------
 const zoomStyle = m => m.style || (m.smooth ? 'smooth' : 'cut');
@@ -1463,7 +1487,7 @@ $('#saveStyle').onclick = () => {
 
 // ---------- project save/load ----------
 $('#saveProject').onclick = () => {
-  const data = { app: 'shorts-studio', version: 1, settings: S, words, chunks: chunks.map(c => ({ start: c.start, end: c.end, text: c.text, wt: c.wt })), overlays: overlays.map(o => ({ name: o.name, type: o.type, start: o.start, end: o.end, mode: o.mode, source: o.source, clipIn: o.clipIn, fade: o.fade, fit: o.fit, hideCaps: o.hideCaps })), facts, cuts, manualCuts, zooms, brollIdeas, speakerLabels, post: $('#postText').value, video: v.dataset.name || '' };
+  const data = { app: 'shorts-studio', version: 1, settings: S, words, chunks: chunks.map(c => ({ start: c.start, end: c.end, text: c.text, wt: c.wt })), overlays: overlays.map(o => ({ name: o.name, type: o.type, start: o.start, end: o.end, mode: o.mode, source: o.source, clipIn: o.clipIn, fade: o.fade, fit: o.fit, hideCaps: o.hideCaps })), facts, cuts, manualCuts, zooms, brollIdeas, speakerLabels, spkSlots, post: $('#postText').value, video: v.dataset.name || '' };
   saveFile(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), 'project.json');
 };
 $('#loadProject').onchange = async e => {
@@ -1481,7 +1505,8 @@ $('#loadProject').onchange = async e => {
     d.zooms = arr(d.zooms).map(m => ({ id: num(m.id), s: num(m.s), e: num(m.e), z: num(m.z) || 1.3, style: ['cut', 'smooth', 'gradual'].includes(m.style) ? m.style : 'cut', fy: num(m.fy) || 0.42, fx: ['none', 'whoosh', 'flash', 'punch', 'blur'].includes(m.fx) ? m.fx : 'none' }));
     d.brollIdeas = arr(d.brollIdeas).map(b => ({ t: num(b.t), idea: str(b.idea) })); d.post = str(d.post); d.video = str(d.video);
     words = d.words; chunks = d.chunks; facts = d.facts;
-    speakerLabels = arr(d.speakerLabels).map((l, i) => ({ id: i + 1, name: str(l.name), role: str(l.role), s: num(l.s), e: num(l.e) })); spkLabelId = speakerLabels.length; renderSpeakerLabels(); renderFactList(); cuts = d.cuts || []; manualCuts = d.manualCuts || []; cutInfo(); renderCutList(); if (d.post) $('#postText').value = d.post;
+    speakerLabels = arr(d.speakerLabels).map((l, i) => ([1, 2, 3].includes(+l.slot) ? { id: i + 1, slot: +l.slot, s: num(l.s), e: num(l.e) } : { id: i + 1, name: str(l.name), role: str(l.role), s: num(l.s), e: num(l.e) }));
+    if (Array.isArray(d.spkSlots)) spkSlots = [0, 1, 2].map(i => ({ name: str((d.spkSlots[i] || {}).name), role: str((d.spkSlots[i] || {}).role) })); renderSpkSlots(); spkLabelId = speakerLabels.length; renderSpeakerLabels(); renderFactList(); cuts = d.cuts || []; manualCuts = d.manualCuts || []; cutInfo(); renderCutList(); if (d.post) $('#postText').value = d.post;
     zooms = d.zooms || []; zoomId = zooms.reduce((x, m) => Math.max(x, m.id || 0), 0); brollIdeas = d.brollIdeas || []; renderZoomList(); renderBrollIdeas(); hookChanged();
     syncInputs(); renderChunkList(); setRes(); ensureFont().then(draw);
     const miss = (d.overlays || []).length ? ` It also used ${(d.overlays || []).length} image/clip(s); add them again in tab 5.` : '';
@@ -1694,7 +1719,7 @@ function render(t, outOverride) {
   const quoted = inHook && S.hookQuote && drawHookQuote(t, W, H, s, hk);
   let capBottom = 0;
   if (c && !quoted && !act.some(o => o.hideCaps) && !inBridge) capBottom = drawCaption(c, t, W, H, s) || 0;
-  if (!inBridge && !quoted && !act.some(o => o.hideCaps)) { const sl = speakerLabels.find(x => t >= x.s && t < x.e && (x.name || x.role)); if (sl) drawSpeakerLabel(sl, t, W, H, s, capBottom); }
+  if (!inBridge && !quoted && !act.some(o => o.hideCaps)) { const sl = speakerLabels.find(x => t >= x.s && t < x.e && (labelWho(x).name || labelWho(x).role)); if (sl) drawSpeakerLabel(sl, t, W, H, s, capBottom); }
 
   // name tag
   if (S.ltName.trim() && outT >= S.ltStart && outT < S.ltStart + S.ltDur) drawNameTag(outT - S.ltStart, S.ltDur, W, H, s);
@@ -1980,7 +2005,7 @@ function drawCard(p, W, H, s, src) {
 // name · title in a small line just below the captions (fixed height, so it doesn't jump with 1- or 2-line captions)
 function drawSpeakerLabel(sl, t, W, H, s, capBottom = 0) {
   const fs = S.spkLabelSize * s, y = Math.max(H * S.capY + S.capSize * s * 1.12, capBottom) + 16 * s + fs * 0.7; // steady, but never on top of a longer caption
-  const name = tx(String(sl.name || '').trim()), role = String(sl.role || '').trim(), sep = name && role ? '  ·  ' : '';
+  const who = labelWho(sl), name = tx(String(who.name || '').trim()), role = String(who.role || '').trim(), sep = name && role ? '  ·  ' : '';
   setFont(fs, 800); const wn = ctx.measureText(name + sep).width;
   setFont(fs, 600); const wr = ctx.measureText(role).width;
   const pad = fs * 0.55, w = wn + wr, x = (W - w) / 2, a = clamp((t - sl.s) / 0.25) * clamp((sl.e - t) / 0.2);
@@ -2730,7 +2755,8 @@ $('#postCopy').onclick = async () => { try { await navigator.clipboard.writeText
 const speakers = () => { try { return JSON.parse(store.get('ss_speakers') || '[]'); } catch { return []; } };
 function renderSpeakers() {
   const list = speakers();
-  ['#aSpeaker', '#spkSel', '#spkLabelPick'].forEach(id => {
+  renderSpkSlots();
+  ['#aSpeaker', '#spkSel'].forEach(id => {
     const el = $(id), keep = el.value; el.innerHTML = '<option value="">— none —</option>';
     list.forEach((sp, i) => { const o = document.createElement('option'); o.value = i; o.textContent = sp.name + (sp.role ? ' · ' + sp.role : ''); el.appendChild(o); });
     if (keep !== '' && list[+keep]) el.value = keep;

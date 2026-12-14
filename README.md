@@ -30,7 +30,7 @@ Vertical (9:16) for Reels, TikTok and Shorts, or widescreen (16:9) for YouTube a
 - **Hook:** open with the strongest moment, with a "Coming up…" label (in the video's language), black-and-white look, big quote, countdown ring, and transitions such as ⏪ Rewind, "X seconds earlier" clock, wipe, zoom-through or glitch
 - **Zoom cuts** in or out, with optional whoosh, flash, punch or blur
 - **B-roll** photos and clips (full screen or as a card), placed at exact times, with the option to hide captions while they show
-- **Speaker names and titles just below the captions** (one per speaker, changing as the speaker changes)
+- **Speaker names and titles just below the captions**: set up to three speakers (e.g. presenter, MP, mayor) and mark each change of speaker at the playhead, ideal for interviews and panels
 - Title, source line, fact cards, name tag, call to action and logo
 - Background music that dips under speech
 
